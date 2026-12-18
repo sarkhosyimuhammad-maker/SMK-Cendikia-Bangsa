@@ -61,10 +61,13 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => '&#' + c.ch
 const hariIni = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 const rupiah = n => 'Rp ' + Number(n).toLocaleString('id-ID');
 
+let navId = 0;
 async function api(aksi, data) {
+  const mine = navId;
   // tanpa header khusus agar tidak diblokir CORS
   const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ aksi, token: sesi && sesi.token }, data)) });
   const j = await r.json();
+  if (aksi !== 'login' && mine !== navId) throw new Error('BASI'); // pengguna sudah pindah menu
   if (!j.ok) {
     if (j.pesan === 'SESI_HABIS') { keluar(); throw new Error('Sesi habis, silakan masuk lagi'); }
     throw new Error(j.pesan);
@@ -89,7 +92,7 @@ function bunyi(sukses) {
   k.style.cssText = 'position:fixed;inset:0;z-index:99;pointer-events:none;opacity:.55;background:' + (sukses ? '#1fb455' : '#d62f2f');
   document.body.appendChild(k); setTimeout(() => k.remove(), 450);
 }
-async function coba(fn) { try { await fn(); } catch (e) { alert(e.message); } }
+async function coba(fn) { try { await fn(); } catch (e) { if (e.message !== 'BASI') alert(e.message); } }
 async function matikanKamera() {
   if (kamera) { try { await kamera.stop(); } catch (e) {} kamera = null; }
 }
@@ -125,6 +128,7 @@ function mulai() {
 }
 
 async function buka(m) {
+  navId++;
   await matikanKamera();
   $('menu').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('isi').innerHTML = '<p>Memuat...</p>';
@@ -160,6 +164,7 @@ const HALAMAN = {
       if (sibuk || (qr === terakhir && Date.now() - waktu < 5000)) return;
       sibuk = true;
       const h = $('hasil');
+      if (!h) return;
       h.className = ''; h.textContent = 'Menyimpan...';
       try {
         const d = await api('scan', { qr, mode: $('mode').value });
