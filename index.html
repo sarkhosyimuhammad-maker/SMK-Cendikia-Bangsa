@@ -20,13 +20,16 @@ nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 0;max-width:760px;mar
 nav button{white-space:nowrap;background:#fff;color:#14315c;border:1px solid #ccd5e4}
 nav button.on{background:#14315c;color:#fff}
 .kartu{background:#fff;border:1px solid #dde3ee;border-radius:12px;padding:14px;margin-bottom:12px}
-input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c3ccdc;width:100%;margin:4px 0;background:#fff}
+input,select,button,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid #c3ccdc;width:100%;margin:4px 0;background:#fff}
 button{background:#1f6b43;color:#fff;border:0;font-weight:600;cursor:pointer;transition:background .15s}
 button:hover{background:#2a8156}
 button:active{background:#17563a}
 button.kecil{width:auto;padding:4px 10px;font-size:13px}
 .baris{display:flex;gap:8px;flex-wrap:wrap}.baris>*{flex:1;min-width:130px}
 .gulir{overflow-x:auto}
+a.wa{display:block;background:#1f6b43;color:#fff;text-decoration:none;padding:11px;border-radius:8px;margin:4px 0;font-weight:600;text-align:center}
+a.wa:active{background:#17563a}
+small.cat{color:#5b6b85;display:block;margin:2px 0 6px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border-bottom:1px solid #e4e9f2;padding:7px 5px;text-align:left}
 #hasil{font-size:20px;font-weight:700;text-align:center;padding:14px;border-radius:10px;margin-top:8px}
@@ -68,6 +71,7 @@ async function api(aksi, data) {
   }
   return j.data;
 }
+let antrian = [];
 let audio = null;
 function bunyi(sukses) {
   try {
@@ -140,7 +144,16 @@ const HALAMAN = {
   Pindai() {
     $('isi').innerHTML = `<div class="kartu">
       <select id="mode"><option value="masuk">Absen MASUK</option><option value="pulang">Absen PULANG</option></select>
-      <div id="hasil" style="position:sticky;top:0;z-index:5">Arahkan kartu QR ke kamera</div><div id="reader"></div></div>`;
+      <div id="hasil" style="position:sticky;top:0;z-index:5">Arahkan kartu QR ke kamera</div><div id="antrian"></div><div id="reader"></div></div>`;
+    const gambar = () => {
+      const el = $('antrian'); if (!el) return;
+      el.innerHTML = antrian.length ? `<small class="cat"><b>Belum dikirim ke orang tua (${antrian.length})</b></small>` +
+        antrian.map(w => `<a class="wa" target="_blank" rel="noopener" href="${esc(w.link)}" data-id="${w.id}">Kirim WA: ${esc(w.nama)}</a>`).join('') : '';
+      el.querySelectorAll('a.wa').forEach(l => l.onclick = () => setTimeout(() => {
+        antrian = antrian.filter(w => String(w.id) !== l.dataset.id); gambar();
+      }, 400));
+    };
+    gambar();
     let sibuk = false, terakhir = '', waktu = 0;
     kamera = new Html5Qrcode('reader');
     kamera.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, async qr => {
@@ -152,6 +165,8 @@ const HALAMAN = {
         const d = await api('scan', { qr, mode: $('mode').value });
         h.className = 'ok'; h.textContent = `BERHASIL: ${d.nama} (${d.kelas}) - ${d.info}`;
         bunyi(true);
+        if (d.wa && d.wa.ada) { antrian.push({ id: Date.now() + Math.random(), nama: d.wa.nama, link: d.wa.link }); antrian = antrian.slice(-8); gambar(); }
+        else if (d.wa) h.textContent += ' (No. WA orang tua belum diisi)';
       } catch (e) { h.className = 'no'; h.textContent = 'GAGAL: ' + e.message; bunyi(false); }
       terakhir = qr; waktu = Date.now(); sibuk = false;
     }).catch(() => { $('hasil').className = 'no'; $('hasil').textContent = 'Kamera tidak bisa dibuka. Izinkan akses kamera dan buka lewat alamat https.'; });
@@ -184,24 +199,30 @@ const HALAMAN = {
 
   Siswa() {
     $('isi').innerHTML = `<div class="kartu noprint"><h3>Tambah / ubah siswa</h3>
-      <div class="baris"><input id="nis" placeholder="NIS"><input id="nama" placeholder="Nama lengkap"><input id="kelas" placeholder="Kelas, mis. X-TKJ"></div>
+      <div class="baris"><input id="nis" placeholder="NIS"><input id="nama" placeholder="Nama lengkap"><input id="kelas" placeholder="Kelas, mis. X-TKJ"><input id="wa" type="tel" placeholder="No. WA orang tua, mis. 0812..."></div>
+      <small class="cat">Mengubah siswa lama: ketik NIS yang sama. No. WA dikosongkan = tidak diubah.</small>
       <button id="simpan">Simpan</button></div>
       <div class="kartu noprint"><h3>Naik kelas</h3><div class="baris"><select id="dari">${opsiKelas()}</select><input id="ke" placeholder="Kelas tujuan / LULUS"></div>
       <button id="naik">Pindahkan satu kelas</button></div>
       <div class="kartu noprint"><h3>Cetak kartu QR</h3><select id="kc">${opsiKelas()}</select>
       <div class="baris"><button id="buat">Buat kartu</button><button onclick="print()">Cetak</button></div></div>
       <div id="cetak"></div>
-      <div class="kartu gulir noprint"><table><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>PIN</th><th></th></tr>${
-        aktif().map(s => `<tr><td>${esc(s.nis)}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${esc(s.pin)}</td><td><button class="kecil" data-x="${esc(s.nis)}">Nonaktifkan</button></td></tr>`).join('')
+      <div class="kartu gulir noprint"><table><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>PIN</th><th>No. WA</th><th></th></tr>${
+        aktif().map(s => `<tr><td>${esc(s.nis)}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${esc(s.pin)}</td><td>${esc(s.wa)}</td><td><button class="kecil" data-u="${esc(s.nis)}">Ubah</button> <button class="kecil" data-x="${esc(s.nis)}" style="background:#9b1c1c">Nonaktifkan</button></td></tr>`).join('')
       }</table></div>`;
     $('simpan').onclick = () => coba(async () => {
-      await api('simpanSiswa', { nis: $('nis').value, nama: $('nama').value, kelas: $('kelas').value });
+      await api('simpanSiswa', { nis: $('nis').value, nama: $('nama').value, kelas: $('kelas').value, wa: $('wa').value });
       buka('Siswa');
     });
     $('naik').onclick = () => coba(async () => {
       if (!confirm(`Pindahkan semua siswa ${$('dari').value} ke ${$('ke').value}?`)) return;
       alert((await api('naikKelas', { dari: $('dari').value, ke: $('ke').value })) + ' siswa dipindahkan');
       buka('Siswa');
+    });
+    $('isi').querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
+      const s = aktif().find(x => x.nis === b.dataset.u); if (!s) return;
+      $('nis').value = s.nis; $('nama').value = s.nama; $('kelas').value = s.kelas; $('wa').value = s.wa || '';
+      scrollTo({ top: 0, behavior: 'smooth' });
     });
     $('isi').querySelectorAll('[data-x]').forEach(b => b.onclick = () => coba(async () => {
       if (!confirm('Nonaktifkan siswa ' + b.dataset.x + '?')) return;
@@ -254,13 +275,22 @@ const HALAMAN = {
     }));
   },
 
-  Pengaturan() {
-    const a = sesi.atur;
+  async Pengaturan() {
+    const a = sesi.atur = await api('aturBaca');
     $('isi').innerHTML = `<div class="kartu">Nama sekolah<input id="ns" value="${esc(a.NamaSekolah)}">
       Batas jam masuk<input type="time" id="bt" value="${esc(a.BatasTelat)}">
-      Nominal SPP per bulan<input type="number" id="sp" value="${esc(a.NominalSPP)}"><button id="simpan">Simpan</button></div>`;
+      Nominal SPP per bulan<input type="number" id="sp" value="${esc(a.NominalSPP)}"></div>
+      <div class="kartu"><h3>Notifikasi WhatsApp ke orang tua</h3>
+      <select id="mw"><option value="manual">Aktif - tombol "Kirim WA" setelah scan</option><option value="mati">Mati</option></select>
+      Pesan saat masuk<textarea id="pm" rows="3">${esc(a.PesanMasuk)}</textarea>
+      Pesan saat terlambat<textarea id="pt" rows="3">${esc(a.PesanTelat)}</textarea>
+      Pesan saat pulang<textarea id="pp" rows="3">${esc(a.PesanPulang)}</textarea>
+      <small class="cat">Kata yang diganti otomatis: {nama} {kelas} {jam} {tanggal} {sekolah}</small>
+      <button id="simpan">Simpan semua pengaturan</button></div>`;
+    $('mw').value = a.ModeWA === 'mati' ? 'mati' : 'manual';
     $('simpan').onclick = () => coba(async () => {
-      sesi.atur = await api('simpanAtur', { NamaSekolah: $('ns').value, BatasTelat: $('bt').value, NominalSPP: $('sp').value });
+      sesi.atur = await api('simpanAtur', { NamaSekolah: $('ns').value, BatasTelat: $('bt').value, NominalSPP: $('sp').value,
+        ModeWA: $('mw').value, PesanMasuk: $('pm').value, PesanTelat: $('pt').value, PesanPulang: $('pp').value });
       sessionStorage.setItem('sesi', JSON.stringify(sesi));
       if (sesi.atur.NamaSekolah) $('judul').textContent = sesi.atur.NamaSekolah;
       alert('Tersimpan');
