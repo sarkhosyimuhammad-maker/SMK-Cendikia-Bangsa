@@ -53,6 +53,10 @@ body.dalam table{font-size:12.5px}
 body.dalam th,body.dalam td{padding:5px 8px;white-space:nowrap}
 body.dalam small.cat{font-size:12px;margin:1px 0 5px}
 @media(max-width:600px){body.dalam button:not(.kecil){width:100%}}
+/* Menu rata dan simetris */
+body.dalam nav{display:grid;grid-template-columns:repeat(var(--n,6),1fr);gap:6px;overflow:visible;padding:10px 14px 0}
+body.dalam nav button.kecil{width:100%;min-width:0;padding:8px 4px;font-size:13px;text-align:center}
+@media(max-width:600px){body.dalam nav{grid-template-columns:repeat(var(--hp,3),1fr)}}
 </style>
 </head>
 <body>
@@ -66,7 +70,7 @@ body.dalam small.cat{font-size:12px;margin:1px 0 5px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // GANTI dengan URL Aplikasi web dari Apps Script (berakhiran /exec)
-const API = "https://script.google.com/macros/s/AKfycbxfDF8IoyhOCxtC9JdMJNBE8B6ZQWAGsWzCApiQ0WgMtuYvVS9tlP4Ws1s4EEqG1CI0/exec";
+const API = "TEMPEL_URL_APPS_SCRIPT_DI_SINI";
 
 document.getElementById('logo').innerHTML = LOGO_SVG;
 let sesi = JSON.parse(sessionStorage.getItem('sesi') || 'null');
@@ -138,6 +142,9 @@ function mulai() {
   document.body.classList.add('dalam');
   if (sesi.atur.NamaSekolah && sesi.atur.NamaSekolah !== 'Nama Sekolah Anda') $('judul').textContent = sesi.atur.NamaSekolah;
   $('siapa').innerHTML = `${esc(sesi.nama)} <button class="kecil" onclick="keluar()">Keluar</button>`;
+  const jml = MENU[sesi.peran].length;
+  $('menu').style.setProperty('--n', jml);
+  $('menu').style.setProperty('--hp', jml >= 5 ? 3 : jml >= 4 ? 2 : jml);
   $('menu').innerHTML = MENU[sesi.peran].map(m => `<button class="kecil" data-m="${m}">${m}</button>`).join('');
   $('menu').querySelectorAll('button').forEach(b => b.onclick = () => buka(b.dataset.m));
   buka(MENU[sesi.peran][0]);
