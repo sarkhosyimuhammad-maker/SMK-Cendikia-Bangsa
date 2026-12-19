@@ -38,6 +38,21 @@ th,td{border-bottom:1px solid #e4e9f2;padding:7px 5px;text-align:left}
 .idcard{border:1px solid #000;border-radius:8px;padding:8px;width:180px;text-align:center;font-size:12px;background:#fff;break-inside:avoid}
 .idcard img,.idcard canvas{margin:6px auto;display:block}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff}}
+
+/* Tampilan ringkas untuk halaman setelah masuk (halaman login tidak berubah) */
+body.dalam main{padding:10px 14px}
+body.dalam .kartu{padding:10px 12px;margin-bottom:10px;border-radius:10px}
+body.dalam h3{font-size:15px;margin:2px 0 6px}
+body.dalam input,body.dalam select,body.dalam textarea{padding:7px 10px;font-size:14px;margin:3px 0;border-radius:7px}
+body.dalam button{padding:7px 16px;font-size:14px;width:auto;min-width:120px;border-radius:7px}
+body.dalam button.kecil{padding:3px 9px;font-size:12px;min-width:0}
+body.dalam .baris{gap:6px}
+body.dalam .baris>*{min-width:110px}
+body.dalam .baris>button{flex:1}
+body.dalam table{font-size:12.5px}
+body.dalam th,body.dalam td{padding:5px 8px;white-space:nowrap}
+body.dalam small.cat{font-size:12px;margin:1px 0 5px}
+@media(max-width:600px){body.dalam button:not(.kecil){width:100%}}
 </style>
 </head>
 <body>
@@ -51,7 +66,7 @@ th,td{border-bottom:1px solid #e4e9f2;padding:7px 5px;text-align:left}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // GANTI dengan URL Aplikasi web dari Apps Script (berakhiran /exec)
-const API = "https://script.google.com/macros/s/AKfycbxfDF8IoyhOCxtC9JdMJNBE8B6ZQWAGsWzCApiQ0WgMtuYvVS9tlP4Ws1s4EEqG1CI0/exec";
+const API = "TEMPEL_URL_APPS_SCRIPT_DI_SINI";
 
 document.getElementById('logo').innerHTML = LOGO_SVG;
 let sesi = JSON.parse(sessionStorage.getItem('sesi') || 'null');
@@ -103,7 +118,7 @@ const MENU = {
   siswa: ['Data Saya']
 };
 
-function keluar() { matikanKamera(); sesi = null; sessionStorage.removeItem('sesi'); tampilLogin(); }
+function keluar() { document.body.classList.remove('dalam'); matikanKamera(); sesi = null; sessionStorage.removeItem('sesi'); tampilLogin(); }
 
 function tampilLogin() {
   $('menu').innerHTML = ''; $('siapa').innerHTML = '';
@@ -120,6 +135,7 @@ function tampilLogin() {
 }
 
 function mulai() {
+  document.body.classList.add('dalam');
   if (sesi.atur.NamaSekolah && sesi.atur.NamaSekolah !== 'Nama Sekolah Anda') $('judul').textContent = sesi.atur.NamaSekolah;
   $('siapa').innerHTML = `${esc(sesi.nama)} <button class="kecil" onclick="keluar()">Keluar</button>`;
   $('menu').innerHTML = MENU[sesi.peran].map(m => `<button class="kecil" data-m="${m}">${m}</button>`).join('');
