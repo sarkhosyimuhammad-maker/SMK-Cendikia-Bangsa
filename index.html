@@ -84,8 +84,20 @@ let navId = 0;
 async function api(aksi, data) {
   const mine = navId;
   // tanpa header khusus agar tidak diblokir CORS
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ aksi, token: sesi && sesi.token }, data)) });
-  const j = await r.json();
+  const baca = ['daftarSiswa', 'rekap', 'profil', 'daftarAbsen', 'daftarUser', 'aturBaca'].includes(aksi);
+  let j;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ aksi, token: sesi && sesi.token }, data)) });
+      j = JSON.parse(await r.text());
+      break;
+    } catch (e) {
+      if (i === 0 && baca) { await new Promise(x => setTimeout(x, 1500)); continue; } // menu baca data: coba sekali lagi otomatis
+      throw new Error(baca || aksi === 'login'
+        ? 'Server Google sedang sibuk atau tidak menjawab. Periksa internet Anda, tunggu beberapa detik, lalu coba lagi.'
+        : 'Server Google tidak menjawab. Data mungkin sudah tersimpan: cek dulu di menu Rekap sebelum mengulang.');
+    }
+  }
   if (aksi !== 'login' && mine !== navId) throw new Error('BASI'); // pengguna sudah pindah menu
   if (!j.ok) {
     if (j.pesan === 'SESI_HABIS') { keluar(); throw new Error('Sesi habis, silakan masuk lagi'); }
